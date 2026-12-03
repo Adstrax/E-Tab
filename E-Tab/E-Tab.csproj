@@ -3,7 +3,6 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net11.0-windows</TargetFramework>
-        <UseWPF>true</UseWPF>
         <UseWindowsForms>true</UseWindowsForms>
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
@@ -11,8 +10,6 @@
         <Deterministic>true</Deterministic>
         <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
 
-        <!-- WPF queries the active Windows input language when an editor
-             receives focus, including non-English keyboards and IMEs. -->
         <InvariantGlobalization>false</InvariantGlobalization>
         <!-- Desktop GUI app: workstation, non-server GC, concurrent collection.
              Tiny heaps here, so a server GC would only waste memory. -->
@@ -20,10 +17,10 @@
         <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
 
         <ApplicationIcon>Icon.ico</ApplicationIcon>
-        <Version>8.2.0</Version>
+        <Version>8.2.1</Version>
         <InformationalVersion>$(Version)</InformationalVersion>
-        <AssemblyVersion>8.2.0.0</AssemblyVersion>
-        <FileVersion>8.2.0.0</FileVersion>
+        <AssemblyVersion>8.2.1.0</AssemblyVersion>
+        <FileVersion>8.2.1.0</FileVersion>
         <RootNamespace>ETab</RootNamespace>
         <AssemblyName>E-Tab</AssemblyName>
         <Title>E-Tab</Title>
@@ -34,8 +31,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Resource Include="Icon.ico"/>
-        <Resource Include="Icon-32.png"/>
         <InternalsVisibleTo Include="E-Tab.Tests"/>
     </ItemGroup>
 

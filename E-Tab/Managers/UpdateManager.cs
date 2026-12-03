@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ETab.Helpers;
+using static ETab.Helpers.UiText;
 
 namespace ETab.Managers;
 
@@ -349,10 +350,10 @@ internal static class UpdateManager
 
             Log.Error("Installing the update failed.", ex);
             MessageBox.Show(
-                "E-Tab could not install the update. The previous version will be " +
-                "started again when possible.\n\n" +
+                T("E-Tab could not install the update. The previous version will be started again when possible.\n\n",
+                  "E-Tab 无法安装更新，将尽可能重新启动旧版本。\n\n") +
                 ex.Message,
-                "E-Tab update",
+                T("E-Tab update", "E-Tab 更新"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }

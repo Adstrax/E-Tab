@@ -2,7 +2,6 @@ using Shell32;
 using SHDocVw;
 using System;
 using System.Linq;
-using System.Windows;
 using System.Threading;
 using System.Diagnostics;
 using System.Threading.Tasks;

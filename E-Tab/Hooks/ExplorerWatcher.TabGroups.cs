@@ -9,6 +9,7 @@ using ETab.Models;
 using ETab.WinAPI;
 using SHDocVw;
 using Shell32;
+using static ETab.Helpers.UiText;
 
 namespace ETab.Hooks;
 
@@ -31,7 +32,7 @@ public partial class ExplorerWatcher
     internal async Task<string[]> CaptureTabGroupAsync(nint frame)
     {
         if (!Helper.IsFileExplorerWindow(frame))
-            throw new InvalidOperationException("Open a File Explorer window before saving its tabs.");
+            throw new InvalidOperationException(T("Open a File Explorer window before saving its tabs.", "请先打开一个文件资源管理器窗口。"));
 
         await _toOpenWindowsLock.WaitAsync();
         var originalTab = GetActiveTabHandle(frame);
@@ -39,7 +40,7 @@ public partial class ExplorerWatcher
         {
             var count = Helper.GetAllExplorerTabs(frame).Count();
             if (count == 0)
-                throw new InvalidOperationException("Explorer has not exposed any tabs for this window.");
+                throw new InvalidOperationException(T("Explorer has not exposed any tabs for this window.", "暂时无法读取此窗口的标签页。"));
 
             var folders = new List<string>(count);
             var visited = new HashSet<nint>();
@@ -52,12 +53,12 @@ public partial class ExplorerWatcher
                     return visited.Contains(active) ? 0 : active;
                 }, 900, 30);
                 if (tab == 0 || Helper.GetAllExplorerTabs(frame).Count() != count)
-                    throw new InvalidOperationException("Explorer's tab order could not be read. Try again with the window open and unchanged.");
+                    throw new InvalidOperationException(T("Explorer's tab order could not be read. Keep the window open and try again.", "无法读取标签顺序，请保持窗口打开后重试。"));
 
                 var browser = await Helper.DoUntilNotDefaultAsync(() => FindGroupTabAsync(frame, tab), 900, 40);
                 var location = browser == null ? null : TryReadGroupLocation(browser);
                 if (string.IsNullOrWhiteSpace(location))
-                    throw new InvalidOperationException($"The location of tab {index + 1} could not be read.");
+                    throw new InvalidOperationException(T($"The location of tab {index + 1} could not be read.", $"无法读取第 {index + 1} 个标签页的位置。"));
 
                 visited.Add(tab);
                 folders.Add(location);

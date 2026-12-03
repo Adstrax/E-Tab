@@ -7,7 +7,6 @@
         <Nullable>enable</Nullable>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <UseWindowsForms>true</UseWindowsForms>
-        <UseWPF>true</UseWPF>
     </PropertyGroup>
 
     <ItemGroup>

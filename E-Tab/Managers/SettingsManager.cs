@@ -1,7 +1,11 @@
+using System;
 using ETab.Models;
 using Microsoft.Win32;
 
 namespace ETab.Managers;
+
+internal enum InterfaceLanguage { System, English, SimplifiedChinese }
+internal enum InterfaceTheme { System, Light, Dark }
 
 /// <summary>
 /// The few settings the conversion needs. Everything is kept in the same
@@ -11,6 +15,20 @@ namespace ETab.Managers;
 public static class SettingsManager
 {
     private const string KeyPath = @"Software\E-Tab";
+    private static InterfaceLanguage _language = ReadChoice<InterfaceLanguage>("InterfaceLanguage");
+    private static InterfaceTheme _theme = ReadChoice<InterfaceTheme>("InterfaceTheme");
+
+    internal static InterfaceLanguage Language
+    {
+        get => _language;
+        set { _language = value; WriteInt("InterfaceLanguage", (int)value); }
+    }
+
+    internal static InterfaceTheme Theme
+    {
+        get => _theme;
+        set { _theme = value; WriteInt("InterfaceTheme", (int)value); }
+    }
 
     /// <summary>
     /// Whether a folder that is opened in a window of its own is moved into a
@@ -66,26 +84,37 @@ public static class SettingsManager
     /// </summary>
     public static WindowRecord[]? ClosedWindows { get; set; }
 
-    private static bool ReadBool(string name, bool fallback)
+    private static T ReadChoice<T>(string name) where T : struct, Enum
+    {
+        var value = ReadInt(name);
+        return value is int choice && Enum.IsDefined(typeof(T), choice)
+            ? (T)Enum.ToObject(typeof(T), choice) : default;
+    }
+
+    private static bool ReadBool(string name, bool fallback) =>
+        ReadInt(name) is int value ? value != 0 : fallback;
+
+    private static int? ReadInt(string name)
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
-            var value = key?.GetValue(name);
-            return value is int i ? i != 0 : fallback;
+            return key?.GetValue(name) is int value ? value : null;
         }
         catch
         {
-            return fallback;
+            return null;
         }
     }
 
-    private static void WriteBool(string name, bool value)
+    private static void WriteBool(string name, bool value) => WriteInt(name, value ? 1 : 0);
+
+    private static void WriteInt(string name, int value)
     {
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(KeyPath, true);
-            key?.SetValue(name, value ? 1 : 0, RegistryValueKind.DWord);
+            key?.SetValue(name, value, RegistryValueKind.DWord);
         }
         catch
         {

@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using ETab.Helpers;
 using ETab.Hooks;
 using ETab.Managers;
+using static ETab.Helpers.UiText;
 
 namespace ETab;
 
@@ -30,8 +31,8 @@ internal static class Program
             Log.Error("Unhandled exception on the UI thread.", e.Exception);
             Helper.RestoreAllHiddenWindows();
             MessageBox.Show(
-                "E-Tab encountered an unexpected error and needs to restart. " +
-                "The details were written to the E-Tab log.",
+                T("E-Tab encountered an unexpected error and needs to restart. The details were written to the E-Tab log.",
+                  "E-Tab 遇到意外错误，需要重启。详细信息已写入日志。"),
                 "E-Tab",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
@@ -45,7 +46,7 @@ internal static class Program
         {
             Log.Info("Another E-Tab instance is already running; exiting.");
             MessageBox.Show(
-                "E-Tab is already running in the system tray.",
+                T("E-Tab is already running in the system tray.", "E-Tab 已在系统托盘运行。"),
                 "E-Tab",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

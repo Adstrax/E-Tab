@@ -1,6 +1,7 @@
 using ETab.Helpers;
 using ETab.Managers;
 using System.IO;
+using System.Globalization;
 
 if (args is ["--explorer-tab-groups"])
     return TabGroupSmoke.Run();
@@ -81,6 +82,26 @@ Run("tab group reload preserves the edited order and repeated folders", () =>
     {
         File.Delete(path);
     }
+});
+
+Run("interface language follows Windows by default and supports overrides", () =>
+{
+    var chinese = CultureInfo.GetCultureInfo("zh-CN");
+    var english = CultureInfo.GetCultureInfo("en-US");
+    if (!UiText.IsChinese(InterfaceLanguage.System, chinese) ||
+        UiText.IsChinese(InterfaceLanguage.System, english) ||
+        UiText.IsChinese(InterfaceLanguage.English, chinese) ||
+        !UiText.IsChinese(InterfaceLanguage.SimplifiedChinese, english))
+        throw new InvalidOperationException("Unexpected interface language.");
+});
+
+Run("interface theme follows Windows by default and supports overrides", () =>
+{
+    if (!ThemeManager.ResolveDark(InterfaceTheme.System, true) ||
+        ThemeManager.ResolveDark(InterfaceTheme.System, false) ||
+        ThemeManager.ResolveDark(InterfaceTheme.Light, true) ||
+        !ThemeManager.ResolveDark(InterfaceTheme.Dark, false))
+        throw new InvalidOperationException("Unexpected interface theme.");
 });
 
 Console.WriteLine($"{tests - failures}/{tests} tests passed.");

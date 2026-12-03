@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using ETab.Managers;
 
 namespace ETab.Helpers;
 
@@ -11,15 +12,24 @@ public static class ThemeManager
 {
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    public static bool IsDark { get; private set; } = true;
+    private static volatile bool _systemDark = true;
+
+    public static bool IsDark => ResolveDark(SettingsManager.Theme, _systemDark);
+
+    internal static bool ResolveDark(InterfaceTheme theme, bool systemDark) => theme switch
+    {
+        InterfaceTheme.Light => false,
+        InterfaceTheme.Dark => true,
+        _ => systemDark,
+    };
 
     public static void Initialize()
     {
-        IsDark = IsSystemDarkMode();
+        _systemDark = IsSystemDarkMode();
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
             if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle)
-                IsDark = IsSystemDarkMode();
+                _systemDark = IsSystemDarkMode();
         };
     }
 
