@@ -22,6 +22,8 @@ internal sealed record TrayMenuEntry
     internal bool IsDanger { get; init; }
     internal bool IsAccent { get; init; }
     internal Action? Command { get; init; }
+    internal Action<TrayMenuWindow>? Submenu { get; init; }
+    internal bool KeepOpen { get; init; }
     internal bool IsSeparator { get; init; }
 
     internal static TrayMenuEntry Separator() => new()
@@ -89,6 +91,17 @@ internal sealed class TrayMenuWindow : Window
     private LowLevelHookProc? _keyboardProc;
     private bool _closing;
     private bool _accentApplied;
+    private bool _folderPickerOpen;
+    private TrayMenuWindow? _submenu;
+    private Border? _submenuAnchor;
+    private readonly Border _surface;
+
+    internal Brush MenuText => _text;
+    internal Brush MenuSecondaryText => _secondary;
+    internal Brush MenuHover => _hover;
+    internal Brush MenuBorder => _border;
+    internal Brush MenuAccent => _accentTint;
+    internal Brush MenuFocus => Brush(_isDark ? "#60CDFF" : "#0067C0");
 
     internal static bool IsOpen => _current?.IsVisible == true;
 
@@ -122,7 +135,7 @@ internal sealed class TrayMenuWindow : Window
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         Background = Brushes.Transparent;
 
-        Content = new Border
+        Content = _surface = new Border
         {
             Background = AcrylicMaterial.SurfaceBrush(isDark),
             BorderBrush = _border,
@@ -133,6 +146,7 @@ internal sealed class TrayMenuWindow : Window
 
         Closed += (_, _) =>
         {
+            _submenu?.CloseMenu();
             UninstallHooks();
             _closeTimer?.Stop();
             _closeTimer?.Dispose();
@@ -285,6 +299,14 @@ internal sealed class TrayMenuWindow : Window
         {
             accessory.Children.Add(BuildCheckmark(entry.IsChecked));
         }
+        if (entry.Submenu != null)
+        {
+            accessory.Children.Add(new TextBlock
+            {
+                Text = "›", Foreground = _secondary, FontSize = 16,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
         Grid.SetColumn(accessory, 2);
         grid.Children.Add(accessory);
 
@@ -301,6 +323,12 @@ internal sealed class TrayMenuWindow : Window
             Cursor = entry.IsEnabled ? Cursors.Hand : Cursors.Arrow,
         };
 
+        if (entry.Header.Length > 34)
+        {
+            item.ToolTip = entry.Header;
+            ToolTipService.SetShowOnDisabled(item, true);
+        }
+
         if (!entry.IsEnabled)
             return item;
 
@@ -308,11 +336,134 @@ internal sealed class TrayMenuWindow : Window
         item.MouseLeave += (_, _) => item.Background = normal;
         item.MouseLeftButtonUp += (_, _) =>
         {
+            if (entry.Submenu != null)
+            {
+                ToggleSubmenu(item, entry.Submenu);
+                return;
+            }
             var command = entry.Command;
-            CloseMenu();
+            if (!entry.KeepOpen) CloseCurrent();
             command?.Invoke();
         };
         return item;
+    }
+
+    private void ToggleSubmenu(Border anchor, Action<TrayMenuWindow> populate)
+    {
+        var wasOpen = _submenu?.IsVisible == true && ReferenceEquals(_submenuAnchor, anchor);
+        _submenu?.CloseMenu();
+        if (wasOpen) return;
+
+        var child = new TrayMenuWindow([], "", false, _isDark) { Owner = this };
+        _submenu = child;
+        _submenuAnchor = anchor;
+        child.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_submenu, child))
+            {
+                _submenu = null;
+                _submenuAnchor = null;
+            }
+        };
+        populate(child);
+        child.PositionSubmenu(anchor);
+        System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(child);
+        child.Show();
+    }
+
+    internal void ShowSubmenuPage(string title, IReadOnlyList<TrayMenuEntry> entries)
+    {
+        SetActivating(false);
+        var items = new StackPanel();
+        foreach (var entry in entries)
+            items.Children.Add(entry.IsSeparator
+                ? BuildSeparator(new Thickness(12, 3, 12, 3))
+                : BuildItem(entry));
+
+        SetSubmenuContent(title, new ScrollViewer
+        {
+            MaxHeight = 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Style = TrayEditorStyle.ScrollViewerStyle(this),
+            Content = items,
+        });
+    }
+
+    internal void ShowSubmenuEditor(string title, FrameworkElement content, FrameworkElement focus)
+    {
+        SetActivating(true);
+        SetSubmenuContent(title, content);
+        Activate();
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (IsVisible && focus.IsVisible) Keyboard.Focus(focus);
+        }), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    internal bool ShowFolderPicker(System.Windows.Forms.FolderBrowserDialog picker)
+    {
+        var root = _current;
+        if (root == null) return false;
+        root._folderPickerOpen = true;
+        try
+        {
+            return picker.ShowDialog(new PickerOwner(new WindowInteropHelper(this).Handle)) ==
+                System.Windows.Forms.DialogResult.OK;
+        }
+        finally
+        {
+            root._folderPickerOpen = false;
+        }
+    }
+
+    private sealed record PickerOwner(nint Handle) : System.Windows.Forms.IWin32Window;
+
+    private void SetSubmenuContent(string title, FrameworkElement content)
+    {
+        var panel = new StackPanel { Width = MenuMaxWidth - 2, Margin = new Thickness(0, 2, 0, 2) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = title, Foreground = _text, FontWeight = FontWeights.SemiBold,
+            FontSize = MenuFontSize, Margin = new Thickness(12, 8, 12, 6),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        panel.Children.Add(BuildSeparator(new Thickness(10, 0, 10, 3)));
+        panel.Children.Add(content);
+        _surface.Child = panel;
+        if (IsVisible && Owner is TrayMenuWindow parent && parent._submenuAnchor is { } anchor)
+            PositionSubmenu(anchor);
+    }
+
+    private void PositionSubmenu(FrameworkElement anchor)
+    {
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        var topLeft = anchor.PointToScreen(new Point(0, 0));
+        var right = anchor.PointToScreen(new Point(anchor.ActualWidth + 4, 0));
+        var scale = Math.Max(96u, GetDpiForWindow(hwnd)) / 96d;
+        var monitor = MonitorFromPoint(new NativePoint((int)right.X, (int)right.Y), MonitorDefaultToNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info)) return;
+
+        _surface.Measure(new Size(MenuMaxWidth, double.PositiveInfinity));
+        var width = _surface.DesiredSize.Width;
+        var height = _surface.DesiredSize.Height;
+        var x = right.X / scale;
+        if (x + width > info.Work.Right / scale - ScreenMargin)
+            x = topLeft.X / scale - width - 4;
+        Left = Math.Clamp(x, info.Work.Left / scale + ScreenMargin,
+            Math.Max(info.Work.Left / scale + ScreenMargin, info.Work.Right / scale - width - ScreenMargin));
+        Top = Math.Clamp(topLeft.Y / scale, info.Work.Top / scale + ScreenMargin,
+            Math.Max(info.Work.Top / scale + ScreenMargin, info.Work.Bottom / scale - height - ScreenMargin));
+    }
+
+    private void SetActivating(bool enabled)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == 0) return;
+        var style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        _ = SetWindowLongPtr(hwnd, GwlExStyle,
+            new nint(enabled ? style & ~WsExNoActivate : style | WsExNoActivate));
     }
 
     private FrameworkElement BuildCheckmark(bool isChecked)
@@ -453,7 +604,7 @@ internal sealed class TrayMenuWindow : Window
 
     private nint MouseHook(int code, nint wParam, nint lParam)
     {
-        if (code >= 0 && !_closing &&
+        if (code >= 0 && !_closing && !_folderPickerOpen &&
             (uint)wParam.ToInt64() is WmLeftButtonDown or WmRightButtonDown or
                 WmMiddleButtonDown or WmXButtonDown)
         {
@@ -467,7 +618,7 @@ internal sealed class TrayMenuWindow : Window
 
     private nint KeyboardHook(int code, nint wParam, nint lParam)
     {
-        if (code >= 0 && !_closing &&
+        if (code >= 0 && !_closing && !_folderPickerOpen &&
             (uint)wParam.ToInt64() is WmKeyDown or WmSysKeyDown)
         {
             var data = Marshal.PtrToStructure<KeyboardHookData>(lParam);
@@ -483,6 +634,8 @@ internal sealed class TrayMenuWindow : Window
 
     private bool ContainsPoint(NativePoint point)
     {
+        if (_submenu?.ContainsPoint(point) == true)
+            return true;
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == nint.Zero || !GetWindowRect(hwnd, out var rect))
             return false;

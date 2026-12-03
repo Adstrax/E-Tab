@@ -52,6 +52,7 @@ dotnet run --project tests\E-Tab.Tests\E-Tab.Tests.csproj -c Release
   - **Start with Windows**：开机自动启动。
   - **Auto-merge new windows**：新窗口自动变成标签页；关掉后新窗口保持独立，需要时用下面的命令合并。
   - **Merge all windows (Ctrl+Shift+E)**：把当前打开的资源管理器窗口合并到最前面的那个窗口。
+  - **Tab groups…**：保存当前资源管理器窗口的标签页，或自定义一组文件夹。可以拖拽或用上下按钮排序，点击已保存的组会在新窗口按序恢复。
   - **Automatic updates**：自动检查并下载正式版更新，默认开启。
   - **Check for updates...**：按需检查 GitHub 上的最新正式版；确认后自动下载、校验、替换并重启。
   - **Restart to install vX.Y.Z**：自动更新下载完成后出现；选择后重启并安装，不会在操作文件管理器时强制重启。

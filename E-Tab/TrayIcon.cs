@@ -104,6 +104,12 @@ public sealed class TrayIcon : IDisposable
                 Shortcut = "Ctrl+Shift+E",
                 Command = _watcher.MergeAllWindowsNow,
             },
+            new()
+            {
+                Header = "Tab groups…",
+                Icon = FluentGlyph.Folder,
+                Submenu = menu => new TabGroupMenu(menu, _watcher).Open(),
+            },
             TrayMenuEntry.Separator(),
             new()
             {

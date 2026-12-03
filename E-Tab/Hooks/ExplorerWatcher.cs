@@ -19,7 +19,7 @@ namespace ETab.Hooks;
 
 using WindowEntry = DualKeyEntry<InternetExplorer, nint?, WindowInfo>;
 
-public class ExplorerWatcher : IHook
+public partial class ExplorerWatcher : IHook
 {
     private static bool _instanceRunning;
     private static Guid _shellBrowserGuid = typeof(IShellBrowser).GUID;
@@ -597,6 +597,7 @@ public class ExplorerWatcher : IHook
 
     private void HideIncomingWindow(nint hWnd, string moment, bool hideCompletely = true)
     {
+        if (_openingTabGroup is not null) return;
         // Check if the hWnd was processed by OnShellWindowRegistered
         if (_processedHWnds.ContainsKey(hWnd)) return;
         if (_recentlyConvertedHandles.ContainsKey(hWnd)) return;
@@ -938,6 +939,14 @@ public class ExplorerWatcher : IHook
             }
             
             var location = GetLocation(window);
+
+            if (_openingTabGroup is { } opening && !opening.ExistingWindows.Contains(hWnd) &&
+                IsGroupLocation(location, opening.Location))
+            {
+                PreventWindowHiding(hWnd);
+                HookWindowEvents(window, windowInfo);
+                return;
+            }
 
             //Control Panel
             if (location.StartsWith("shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}"))

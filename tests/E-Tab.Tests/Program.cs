@@ -1,4 +1,11 @@
 using ETab.Helpers;
+using ETab.Managers;
+using System.IO;
+
+if (args is ["--explorer-tab-groups"])
+    return TabGroupSmoke.Run();
+if (args is ["--tray-submenu"])
+    return TraySubmenuSmoke.Run();
 
 var failures = 0;
 var tests = 0;
@@ -56,6 +63,24 @@ Run("hidden window state can be forgotten", () =>
     Helper.ForgetHiddenWindow(handle);
     if (Helper.HiddenWindows.ContainsKey(handle))
         throw new InvalidOperationException("Hidden window state was not removed.");
+});
+
+Run("tab group reload preserves the edited order and repeated folders", () =>
+{
+    var path = Path.GetTempFileName();
+    try
+    {
+        TabGroupStore.Save([new TabGroup("Work", [@"C:\A", @"C:\B", @"C:\A"])], path);
+        TabGroupStore.Save([new TabGroup("Work", [@"C:\B", @"C:\A", @"C:\A"])], path);
+        var group = TabGroupStore.Load(path).Single();
+        Equal("Work", group.Name);
+        if (!group.Folders.SequenceEqual(new[] { @"C:\B", @"C:\A", @"C:\A" }))
+            throw new InvalidOperationException("The edited folder order did not survive reload.");
+    }
+    finally
+    {
+        File.Delete(path);
+    }
 });
 
 Console.WriteLine($"{tests - failures}/{tests} tests passed.");
