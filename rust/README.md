@@ -1,8 +1,12 @@
-# E-Tab Rust 0.1.0 核心验证版
+# E-Tab V9.0.0 Rust
+
+**本次发布仅支持测试目录，不能替代日常使用的 v8.2.1。** 不支持任意文件夹自动合并、托盘、设置或自启动。请勿覆盖旧版安装目录。
+
+下载 E-Tab-Rust-V9.0.0-win-x64.zip 后解压到简单英文路径，例如 `C:\ETabRust`。退出其他 E-Tab 实例，在解压目录打开 PowerShell 7，运行 `pwsh -NoProfile -File ./demo.ps1`。压缩包已包含编译好的程序，无需安装 Rust。请勿直接双击 probe.exe。
 
 仅验证 Windows 11 文件资源管理器窗口合并。Rust 负责 WinEvent 监听、COM 导航、路径校验和窗口恢复。PowerShell 测试脚本在进程退出后通过 MaskRecovery.cs 清理残留透明状态。
 
-## 试用
+## 从源码构建
 
 需要支持标签页的 Windows 11、PowerShell 7、Rust 2024 edition 工具链及 MSVC 构建工具。请使用不含空格、中文或 URL 特殊字符的本地路径。先退出其他 E-Tab 实例，在仓库根目录运行以下命令。
 

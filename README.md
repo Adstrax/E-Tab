@@ -3,7 +3,7 @@
 
 # E-Tab
 
-> 本分支包含 [Rust 0.1.0 核心验证版](rust/README.md)，仅用于测试资源管理器窗口合并。下文介绍原有正式版。
+> [E-Tab V9.0.0 Rust](rust/README.md) 仅支持测试目录的窗口合并。日常使用请保留 [v8.2.1](https://github.com/Adstrax/E-Tab/releases/tag/v8.2.1)。下文介绍原有 .NET 版。
 
 Windows 11 File Explorer 增强工具。新打开的文件夹窗口会自动合并到已有窗口的标签页中，让桌面更整洁。
 
