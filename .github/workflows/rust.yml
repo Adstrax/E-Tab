@@ -1,0 +1,70 @@
+name: Rust
+on:
+  push:
+    branches: [main, rust-prototype]
+    paths: ['rust/**', '.github/workflows/rust.yml']
+  pull_request:
+    paths: ['rust/**', '.github/workflows/rust.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Formal release version (V9.0.1)'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare requested version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Release from main only' }
+          ./rust/version.ps1 $env:VERSION
+      - name: Check and package
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo fmt --manifest-path rust/probe/Cargo.toml --check
+          cargo test --locked --quiet --manifest-path rust/probe/Cargo.toml
+          ./rust/build.ps1 -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-win-x64
+          path: rust/probe/target/*.zip
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: windows
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-win-x64
+          path: rust/probe/target
+      - name: Publish tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $v = $env:VERSION
+          if ($v -cnotmatch '^V[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
+          $zip = Get-Item "rust/probe/target/E-Tab-Rust-$v-win-x64.zip" -ErrorAction Stop
+          ./rust/version.ps1 $v
+          git add README.md rust/README.md rust/probe/Cargo.toml rust/probe/Cargo.lock
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Release Rust $v"
+          git tag $v
+          git push --atomic origin HEAD:main "refs/tags/$v"
+          gh release create $v $zip.FullName --verify-tag --title "E-Tab $v Rust" --notes-file rust/README.md --latest=false

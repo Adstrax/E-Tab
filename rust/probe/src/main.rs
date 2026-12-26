@@ -32,6 +32,7 @@ use std::sync::atomic::{AtomicI64, AtomicIsize, AtomicU32, Ordering::SeqCst};
 static MAIN: AtomicU32 = AtomicU32::new(0);
 static REG: AtomicU32 = AtomicU32::new(0);
 static TARGET: AtomicIsize = AtomicIsize::new(0);
+static DIRECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static SOURCE: AtomicIsize = AtomicIsize::new(0);
 static SKIP: AtomicIsize = AtomicIsize::new(0);
 static START: AtomicI64 = AtomicI64::new(0);
@@ -212,7 +213,9 @@ unsafe extern "system" fn event(
         {
             if !prepared {
                 let _ = SetPropW(h, OWNER, HANDLE(std::process::id() as usize as _));
-                let _ = ShowWindowAsync(h, SW_HIDE);
+                if !DIRECT.load(SeqCst) {
+                    let _ = ShowWindowAsync(h, SW_HIDE);
+                }
             }
             if style & WS_EX_LAYERED.0 as i32 == 0 {
                 SetWindowLongW(h, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as i32);
@@ -303,6 +306,7 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
         let mode = std::env::var("PROBE_MODE").unwrap_or_default();
+        DIRECT.store(std::env::var("ETAB_DIRECT").as_deref() == Ok("1"), SeqCst);
         let _events = if mode != "thread" {
             Some(events::Subscription::new(&shell)?)
         } else {
@@ -597,7 +601,32 @@ fn run() -> Result<()> {
                         }))
                     });
                     opened = Some((j.path.clone(), id, current.len(), dst.clone()));
-                    dst.Navigate2(&path, a, a, a, a)?;
+                    // Navigate the verified new tab directly via the shell namespace.
+                    let direct = || -> Result<()> {
+                        let sp: IServiceProvider = dst.cast()?;
+                        let browser: IShellBrowser = sp.QueryService(&IShellBrowser::IID)?;
+                        if browser.GetWindow()?.0 as isize != id {
+                            return Err(E_FAIL.into());
+                        }
+                        let name =
+                            HSTRING::from(j.path.trim_start_matches("file:///").replace('/', "\\"));
+                        let mut pidl = std::ptr::null_mut();
+                        SHParseDisplayName(&name, None, &mut pidl, 0, None)?;
+                        let result = browser.BrowseObject(pidl, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                        CoTaskMemFree(Some(pidl.cast()));
+                        result
+                    };
+                    if !DIRECT.load(SeqCst) {
+                        dst.Navigate2(&path, a, a, a, a)?;
+                    } else if direct().is_err() {
+                        if child(&dst) != Some(id)
+                            || frame(&dst) != target
+                            || url(&dst).is_none_or(|s| !s.is_empty())
+                        {
+                            return Ok(true);
+                        }
+                        dst.Navigate2(&path, a, a, a, a)?;
+                    }
                     stamps[4] = ticks();
                     j.dest = Some(dst);
                     return Ok(false);

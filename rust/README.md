@@ -12,7 +12,7 @@
 
 ```powershell
 cd rust
-cargo build --release --locked --manifest-path probe/Cargo.toml --target-dir probe/target
+./build.ps1
 pwsh -NoProfile -File ./demo.ps1
 ```
 
@@ -20,6 +20,12 @@ pwsh -NoProfile -File ./demo.ps1
 
 仅合并 fixtures 下的 case- 测试目录。全局窗口事件可能使其他新开的资源管理器窗口短暂隐藏，测试期间请避免其他文件操作。不要同时强制结束脚本和子进程，否则窗口透明状态可能无法恢复。此版本没有正式版的托盘、设置和自启动功能。
 
-## 本机测试
+## 开发与发布
+
+`./build.ps1 -Package` 生成 Windows x64 ZIP 和 SHA256 摘要。GitHub Actions 中选择 Rust 工作流，在 main 上手动输入更高的 Vx.y.z 版本号即可构建并发布。普通推送只做验证。发布保留旧版 Latest，需仓库允许 Actions 写入 main 和标签。
+
+实验导航可在启动脚本前设置 `$env:ETAB_DIRECT='1'`，关闭 PowerShell 或删除该变量即可恢复默认。实验使用 Shell 直接导航和透明遮罩，18 次中位数 674.5 ms，最慢 816 ms，默认关闭。
+
+## 本机测试（V9 初版）
 
 与 v8.0.0 交替测试六轮，各 18 次。从请求打开目录计时，直到源窗口消失、目标标签页路径正确且不忙。Rust 中位数 656.5 ms，最慢 713 ms。v8.0.0 中位数 616 ms，最慢 806 ms。Rust 的 732 次窗口状态采样未检测到可见源窗口。采样无法排除帧间闪烁，结果仅代表该测试环境。
